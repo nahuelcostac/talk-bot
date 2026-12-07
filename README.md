@@ -1,41 +1,46 @@
-# Instrucciones
+# Talk Bot
 
-Guia para hablar con un metahuman en Unreal utilizando la API realtime de OpenAI.
+A guide to talking with a MetaHuman in Unreal Engine using OpenAI's Realtime API.
 
-## 1. Que incluye este proyecto
+[![How we turned ChatGPT into a podcaster](https://img.youtube.com/vi/imhUQQzJGi0/maxresdefault.jpg)](https://youtu.be/imhUQQzJGi0)
 
-El sistema se divide en dos piezas:
+In [this video](https://youtu.be/imhUQQzJGi0) (in Spanish) I explain how the project works.
 
-- `talk-bot`: bridge local en Node.js que conecta microfono, OpenAI Realtime y Unreal.
-- `unreal`: proyecto Unreal.
+## 1. What this project includes
 
-## 2. Requisitos
+The system has two parts:
 
-### Sistema operativo
+- `src/bridge`: a local Node.js bridge that connects the microphone, OpenAI Realtime and Unreal.
+- `unreal`: the Unreal project.
+
+## 2. Requirements
+
+### Operating system
 
 - Windows 11
 
-### Herramientas
+### Tools
 
-- `Node.js` reciente con `node` disponible en `PATH`
+- A recent `Node.js`, with `node` available on `PATH`
 - `npm`
-- `Python 3` disponible en `PATH`
+- `Python 3` available on `PATH`
 - `Git`
 
-### Unreal y compilacion C++
+### Unreal and C++ build
 
 - `Unreal Engine 5.7`
-- `Visual Studio 2022` o compatible con toolchain C++ para Unreal
-- Workload de Visual Studio: `Desktop development with C++`
-- Componentes:
-  - MSVC v143 o superior
-  - Windows 111 SDK
-  - herramientas de C++ para CMake/MSBuild
+- `Visual Studio 2022`, or another version with a C++ toolchain compatible with Unreal
+- Visual Studio workload: `Desktop development with C++`
+- Components:
+  - MSVC v143 or later
+  - Windows 11 SDK
+  - C++ tools for CMake/MSBuild
 
-### Carpeta content
-Extraer la carpeta en el directorio unreal/
+### Content folder
 
-### Plugins de Unreal que este proyecto usa
+Extract the `Content` folder into the `unreal/` directory.
+
+### Unreal plugins used by this project
 
 - `LiveLink`
 - `LiveLinkControlRig`
@@ -45,44 +50,44 @@ Extraer la carpeta en el directorio unreal/
 - `MetaHumanCoreTech`
 - `MetaHumanLiveLink`
 
-Para instalarlos:
-- Doble click sobre unreal/MyProject.uproject
-- Si salen mensajes de recompilar o actualizar proyecto dale a Sí.
-- En la barra superior ve a Edit->Plugins, busca cada uno de estos y asegúrate de que estén marcados.
+To install them:
 
+- Double-click `unreal/MyProject.uproject`.
+- If you are asked to rebuild or update the project, click Yes.
+- In the top bar go to Edit → Plugins, search for each one and make sure it is enabled.
 
-
-### Audio y utilidades externas
+### Audio and external utilities
 
 - `FFmpeg`
 
-FFmpeg se usa para capturar el microfono desde `bridge/capture-mic.cmd`.
-### Servicio externo
+FFmpeg captures the microphone from `src/bridge/capture-mic.cmd`.
 
-- una clave valida en `OPENAI_API_KEY`
+### External service
 
-## 3. Preparar el bridge
+- A valid key in `OPENAI_API_KEY`
 
-### 3.1 Instalar dependencias
+## 3. Set up the bridge
 
-Desde `src/bridge/`:
+### 3.1 Install dependencies
+
+From `src/bridge/`:
 
 ```powershell
 npm install
 ```
 
-Si `npm` local falla por el entorno de Windows, usa el wrapper incluido:
+If the local `npm` fails because of the Windows environment, use the included wrapper:
 
 ```powershell
 .\npm-local.ps1 install
 ```
 
-### 3.2 Configurar variables
+### 3.2 Configure the variables
 
-1. En `src/bridge/.env` rellena al menos:
+1. Copy `src/bridge/.env.example` to `src/bridge/.env` and fill in at least:
 
 ```env
-OPENAI_API_KEY=tu_clave
+OPENAI_API_KEY=your_key
 OPENAI_MODEL=gpt-realtime
 OPENAI_VOICE=coral
 TB_CONTROL_HOST=127.0.0.1
@@ -91,68 +96,70 @@ TB_INPUT_SAMPLE_RATE=24000
 TB_OUTPUT_SAMPLE_RATE=24000
 TB_TURN_DETECTION=semantic_vad
 ```
-- Si quieres probar otra voz, cambia OPENAI_VOICE.
 
-### 3.3 Preparar la captura de microfono
+- To try a different voice, change `OPENAI_VOICE`.
 
-Revisa `bridge/capture-mic.cmd`. Este script:
+### 3.3 Set up microphone capture
 
-- invoca `ffmpeg.exe`
-- abre un dispositivo DirectShow concreto
-- convierte el microfono a `PCM16`, mono, `24000 Hz`
+Check `src/bridge/capture-mic.cmd`. This script:
 
-Para usarlo has de actualizar:
+- runs `ffmpeg.exe`
+- opens a specific DirectShow device
+- converts the microphone input to `PCM16`, mono, `24000 Hz`
 
-- la ruta de `ffmpeg.exe`
-- el nombre o id del dispositivo de entrada
+To use it, update:
 
-El id del micro se puede ver con:
+- the path to `ffmpeg.exe`
+- the name or id of the input device
+
+You can list the microphone ids with:
 
 ```powershell
-ruta_a_ffmpeg\ffmpeg-8.1-full_build\bin\ffmpeg.exe -hide_banner -f dshow -list_devices true -i dummy
+path_to_ffmpeg\ffmpeg-8.1-full_build\bin\ffmpeg.exe -hide_banner -f dshow -list_devices true -i dummy
 ```
 
-ejemplo:
+For example:
+
 ```powershell
 C:\Users\costanahuel\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-8.1-full_build\bin\ffmpeg.exe -hide_banner -f dshow -list_devices true -i dummy
 ```
 
-### 3.4 Cambiar el pre-prompt del personaje
+### 3.4 Change the character's pre-prompt
 
-El pre-prompt que se inyecta antes de cada conversacion vive por defecto en:
+The pre-prompt injected before each conversation lives by default in:
 
 - `src/docs/guest-system-prompt.txt`
 
+Other places:
 
-Otros:
+- summarized memory between sessions: `src/bridge/runtime/memory/`, once it exists
+- final merge of the instructions at startup: `src/bridge/src/bridge-app.js`
 
-- memoria resumida entre sesiones: `bridge/runtime/memory/` cuando exista
-- mezcla final de instrucciones al arrancar: `bridge/src/bridge-app.js`
+## 4. Run the system
 
-## 4. Ejecutar el sistema
+### 4.1 Start the bridge
 
-### 4.1 Arrancar el bridge
-
-Desde `bridge/`:
+From `src/bridge/`:
 
 ```powershell
 npm start
 ```
 
-o:
+or:
 
 ```powershell
 node src/index.js
 ```
 
-Si todo va bien, el bridge:
+If everything goes well, the bridge:
 
-- abre un WebSocket local en `ws://127.0.0.1:8765`
-- conecta con OpenAI Realtime
-- empieza a escuchar el microfono
-- publica eventos hacia Unreal
+- opens a local WebSocket at `ws://127.0.0.1:8765`
+- connects to OpenAI Realtime
+- starts listening to the microphone
+- publishes events to Unreal
 
-La salida debería poner algo como:
+The output should look something like this:
+
 ```powershell
 INFO: Session artifacts will be written to \talk-bot\src\bridge\runtime\sessions\2026-03-27
 INFO: OpenAI Realtime voice configured as coral
@@ -163,72 +170,72 @@ INFO: Starting microphone capture process.
 INFO: OpenAI confirmed realtime voice coral
 ```
 
-### 4.2 Arrancar Unreal
+### 4.2 Start Unreal
 
-1. Doble click sobre unreal/MyProject.uproject
-2. En la parte de abajo hay una sección que pone "Content Drawer", pulsa sobre ella y dale doble click a la carta que pone "inicio". Debería abrir una escena con el metahuman.
-3. En la parte de arriba dale al botón de `Play`.
+1. Double-click `unreal/MyProject.uproject`.
+2. At the bottom there is a section called "Content Drawer". Click it and double-click the `inicio` level. It should open a scene with the MetaHuman.
+3. Click the `Play` button at the top.
 
-### 4.3 Probar la conversacion
+### 4.3 Try the conversation
 
-Con el bridge y Unreal en marcha:
+With the bridge and Unreal running:
 
-1. Habla por el microfono.
-2. Espera a que OpenAI responda.
-3. Hana deberia:
-   - reproducir el audio del asistente
-   - mover la cara en realtime
-   - mantener una sincronizacion razonable entre boca y voz
+1. Speak into the microphone.
+2. Wait for OpenAI to respond.
+3. Hana should:
+   - play the assistant's audio
+   - move her face in real time
+   - keep reasonable sync between mouth and voice
 
-## 5. Artefactos y logs
+## 5. Artifacts and logs
 
-Los artefactos del bridge se guardan en `bridge/runtime/`, normalmente en carpetas de sesion:
+The bridge saves its artifacts in `src/bridge/runtime/`, usually in per-session folders:
 
 - `events.jsonl`
 - `transcript.md`
 - `assistant-turn-0001.wav`
 
-Esto ayuda a depurar si hay problemas de audio, transcript o lipsync.
+They help with debugging audio, transcript or lip-sync problems.
 
-Los logs de Unreal suelen quedar en:
+Unreal logs usually end up in:
 
-- `../unreal/Saved/Logs`
+- `unreal/Saved/Logs`
 
-## 6. Problemas habituales
+## 6. Common problems
 
-### Unreal no compila porque dice `Live Coding is active`
+### Unreal won't compile because it says `Live Coding is active`
 
-- cierra Unreal
-- vuelve a abrir
+- close Unreal
+- open it again
 
-### No hay audio del microfono
+### No microphone audio
 
-Revisa:
+Check:
 
-- la ruta a `ffmpeg.exe`
-- el dispositivo configurado en `capture-mic.cmd`
-- que `TB_MIC_COMMAND` apunte al script correcto
+- the path to `ffmpeg.exe`
+- the device set in `capture-mic.cmd`
+- that `TB_MIC_COMMAND` points to the right script
 
-### Hana habla pero no mueve la cara
+### Hana talks but her face doesn't move
 
-Revisa:
+Check:
 
-- que `Use Realtime MetaHuman Lipsync = true`
-- que `Realtime Live Link Subject Name = TalkBotHanaAudio`
-- que los plugins `MetaHuman`, `MetaHumanLiveLink` y `LiveLink` esten activos
-- que el nivel tenga la Hana correcta y no otra blueprint distinta
+- that `Use Realtime MetaHuman Lipsync = true`
+- that `Realtime Live Link Subject Name = TalkBotHanaAudio`
+- that the `MetaHuman`, `MetaHumanLiveLink` and `LiveLink` plugins are enabled
+- that the level has the right Hana and not a different blueprint
 
-### Va lento
+### It runs slowly
 
-Primero prueba con el modo ligero activado. Si aun asi va justo:
+First try with lightweight mode enabled. If it is still borderline:
 
-- usa `Standalone Game`
-- cierra procesos pesados en segundo plano
-- baja mas el `Screen Percentage`
-- desactiva render costoso mientras pruebas
+- use `Standalone Game`
+- close heavy background processes
+- lower the `Screen Percentage` further
+- turn off expensive rendering while testing
 
-Si cambias `Apply Lightweight Runtime Mode` a `false` y sigues viendo lo mismo, recuerda que esos cambios se aplican por consola al arrancar `Play` y no restauran automaticamente el estado visual previo. Para comparar bien:
+If you set `Apply Lightweight Runtime Mode` to `false` and still see the same thing, remember that these changes are applied through the console when `Play` starts and do not automatically restore the previous visual state. To compare properly:
 
-- para `Play`
-- vuelve a abrir el editor si hace falta
-- entra otra vez con el valor deseado ya fijado antes de pulsar `Play`
+- stop `Play`
+- reopen the editor if needed
+- start again with the desired value already set before clicking `Play`
